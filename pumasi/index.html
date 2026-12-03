@@ -152,7 +152,11 @@ function makeRoom(sb,name){let state={},cbs=[],ch=null,ready=false,tT=null;
   join:async n=>{const r=await makeRoom(sb,PREFIX+n);if(!r)throw new Error('join');return r}};
  return new Promise(res=>{let done=false;const fin=v=>{if(!done){done=true;res(v)}};
   ch=sb.channel(name,{config:{presence:{key:MYID}}});ch.on('presence',{event:'sync'},emit);
-  ch.subscribe(s=>{if(s==='SUBSCRIBED'){ready=true;flush();fin(api)}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')fin(null)});setTimeout(()=>fin(null),10000)})}
+  ch.subscribe(s=>{if(s==='SUBSCRIBED'){ready=true;flush();fin(api)}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'){ready=false;fin(null)}else if(s==='CLOSED')ready=false});setTimeout(()=>fin(null),10000);
+  /* 스스로 고치기: 내 기척이 방에서 빠져 있으면 다시 알림 (탭 전환·절전·재연결 대비) */
+  const heal=()=>{if(!ch||!ready||!Object.keys(state).length)return;const st=ch.presenceState();if(!st[MYID]||!st[MYID].length)ch.track(state).catch(()=>{})};
+  const hT=setInterval(heal,10000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(heal,1500)});window.addEventListener('online',()=>setTimeout(heal,3000));
+  const leave0=api.leave;api.leave=async()=>{clearInterval(hT);ready=false;state={};return leave0()}})}
 
 const $=s=>document.querySelector(s);
 const CROPS=[['tomato','토마토'],['pepper','고추'],['corn','옥수수'],['eggplant','가지'],['melon','수박'],['lettuce','상추']];
