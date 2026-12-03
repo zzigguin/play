@@ -428,6 +428,11 @@ let last=0;function loop(ts){if(ts-last>83){last=ts;draw(ts/1000)}requestAnimati
 let RING=false;
 let CK={on:false,start:'',every:60,custom:45,flash:30,sound:true,next:0,snooze:0,due:0,log:[]};
 try{Object.assign(CK,JSON.parse(localStorage.getItem('yageun-ck')||'{}'))}catch(_){}
+/* 예전 오류로 저장된 잘못된 값 정리 */
+const num=v=>typeof v==='number'&&isFinite(v)&&v>0?v:0;
+CK.due=num(CK.due);CK.next=num(CK.next);CK.snooze=num(CK.snooze);CK.on=CK.on===true;
+CK.log=(Array.isArray(CK.log)?CK.log:[]).filter(r=>r&&num(r.due)&&num(r.at));
+if(CK.due&&Date.now()-CK.due>3*3600e3)CK.due=0;
 const ckSave=()=>{try{localStorage.setItem('yageun-ck',JSON.stringify(CK))}catch(_){}};
 const hm=ms=>{const d=new Date(ms);return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
 const mins=()=>CK.every>0?CK.every:Math.max(1,Math.min(600,+CK.custom||60));
@@ -436,7 +441,7 @@ function plan(from){const st0=startMs(),step=mins()*60e3,t=from||Date.now();if(s
 let ac=null;function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(_){}}
 function beep(){if(!CK.sound||!ac)return;const t=ac.currentTime;[[880,0],[660,.18],[880,.36]].forEach(([f,d])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.08,t+d+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d+.15);o.connect(g).connect(ac.destination);o.start(t+d);o.stop(t+d+.17)})}
 let flashT=null,beepT=null;
-function ring(due){RING=true;CK.due=due;ckSave();const al=$('#alarm');$('#alP').textContent=`${hm(due)} 정시 체크를 해 주세요`;$('#banT').textContent=`e사람 ${hm(due)} 정시 체크를 아직 안 했어요`;
+function ring(due){if(!num(due))return;RING=true;CK.due=due;ckSave();const al=$('#alarm');$('#alP').textContent=`${hm(due)} 정시 체크를 해 주세요`;$('#banT').textContent=`e사람 ${hm(due)} 정시 체크를 아직 안 했어요`;
  al.hidden=false;al.classList.add('flash');$('#banner').hidden=false;$('#alOk').focus();beep();clearInterval(beepT);beepT=setInterval(beep,1500);
  clearTimeout(flashT);flashT=setTimeout(()=>{al.classList.remove('flash');al.hidden=true;clearInterval(beepT)},CK.flash*1000);
  if(seated)bubble(st.desk,'e사람 체크 시간!')}
