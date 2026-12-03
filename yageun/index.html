@@ -394,13 +394,13 @@ async function goVillage(){if(!lobby){push();return}const wait=Math.max(0,1500-(
 /* ── 입력 ───────────────────────────── */
 $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!me||!seated)return;const a=b.dataset.a;
  if(a==='edit'){openJoin();return}
- if(a==='out'){bye();return}
+ if(a==='out'){bye(false);return}
  if(a==='done'){st.done++;save()}
  addFx(st.desk,a,FXT[a]);act(a);panel()});
 $('#cv').addEventListener('click',e=>{if(!seated)return;const r=e.currentTarget.getBoundingClientRect(),bx=(e.clientX-r.left)/r.width*W,by=(e.clientY-r.top)/r.height*H;
  for(const [i,o] of LAY.desks){const {x,y}=deskXY(i);if(bx<x||bx>x+62||by<y||by>y+29)continue;if(o.mine)return;
   addFx(i,'cheer','수고했어요');st.sent++;save();act('cheer',{to:o.peer});toast(`${short(o.p.name,8)} 님께 수고 도장 쾅!`);panel();return}});
-function bye(){const m=Date.now()-since;$('#byeT').textContent=`${me.name} 님, 오늘도 수고하셨습니다`;
+function bye(auto){const m=Date.now()-since;$('#byeT').textContent=auto?'한 시간 동안 기척이 없어 자동으로 퇴근 처리했어요':`${me.name} 님, 오늘도 수고하셨습니다`;
  $('#byeP').textContent=`오늘 ${vname(village)}에서 ${dur(m)} 버티셨어요. 결재 ${st.done}건, 수고 도장 ${st.got}개를 받고 퇴근합니다.`;
  if(vroom)vroom.presence({out:true,act:null}).catch(()=>{});if(lobby)lobby.presence({v:0}).catch(()=>{});seated=false;refresh();$('#bye').hidden=false}
 $('#back').addEventListener('click',()=>{$('#bye').hidden=true;openJoin()});
@@ -414,6 +414,10 @@ $('#jf').addEventListener('submit',e=>{e.preventDefault();audio();if(OPEN===fals
  goVillage().then(()=>setTimeout(()=>{st.desk=pick(st.desk);save();addFx(st.desk,'arrive',FXT.arrive);act('arrive')},600))});
 
 
+/* 1시간 동안 기척이 없으면 자동 퇴근 (e사람 알림은 계속 울림) */
+let lastActive=Date.now();['pointerdown','keydown','touchstart','wheel'].forEach(ev=>addEventListener(ev,()=>{lastActive=Date.now()},{passive:true}));
+function idleCheck(){if(seated&&me&&Date.now()-lastActive>=3600e3)bye(true)}
+setInterval(idleCheck,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)idleCheck()});
 /* 당직자는 가끔 순찰 (각자 화면에서) */
 function patrol(){boss.t0=performance.now()/1000;bubbleBoss();setTimeout(patrol,(150+Math.random()*240)*1000)}
 function bubbleBoss(){const b=document.createElement('span');b.className='bub';b.style.left='14%';b.style.top=(104/H*100)+'%';b.textContent='당직자 순찰 중…';$('#ov').append(b);setTimeout(()=>b.remove(),2700)}
