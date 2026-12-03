@@ -251,7 +251,7 @@ const ICON={};for(const k in ICONS){const cv=document.createElement('canvas');cv
 const R=n=>{const v=Math.sin(n*12.9898+78.233)*43758.5453;return v-Math.floor(v)};
 const rect=(c,x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x|0,y|0,w,h)};
 function disc(c,cx,cy,r,col){c.fillStyle=col;for(let dy=-r;dy<=r;dy++){const w=Math.floor(Math.sqrt(r*r-dy*dy));c.fillRect(cx-w,cy+dy,2*w+1,1)}}
-function ring(c,cx,cy,r,col){for(let a=0;a<64;a++){const t=a/64*Math.PI*2;rect(c,Math.round(cx+Math.cos(t)*r),Math.round(cy+Math.sin(t)*r),1,1,col)}}
+function circ(c,cx,cy,r,col){for(let a=0;a<64;a++){const t=a/64*Math.PI*2;rect(c,Math.round(cx+Math.cos(t)*r),Math.round(cy+Math.sin(t)*r),1,1,col)}}
 function bake(fn){const cv=document.createElement('canvas');cv.width=W;cv.height=H;fn(cv.getContext('2d'));return cv}
 const WIN={x:8,y:8,w:248,h:48};
 const CITYWIN=[];
@@ -325,7 +325,7 @@ function draw(t){const c=cx;
  const {desks}=LAY;for(let i=0;i<N;i++)deskDraw(c,i,desks.get(i),t);
  /* 당직자 순찰 */ if(boss.t0>=0){const k=(t-boss.t0)/16;if(k>1)boss.t0=-1;else{const bx=-12+k*(W+24),step=Math.floor(t*6)%2;spr(c,P_WALK.slice(0,12).concat(step?["..pp.pp..","..p...p..","..k...k.."]:["..pp.pp..","...p.p...","...k.k..."]),bx|0,107,{h:'#5a5a5a',s:'#e8b98f',e:'#2b2118',c:'#2b2f3a',t:'#7a1e24',p:'#22252d',k:'#111'});rect(c,(bx|0)+9,115,4,5,'#7a5a35')}}
  for(const e of fx){const k=(t*1000-e.t0)/1000,{x,y}=deskXY(e.desk);
-  if(e.act==='done'||e.act==='cheer'){if(k<.25)spr(c,ICONS.stamp.rows,x+25,y+8-Math.round((.25-k)*40),ICONS.stamp.pal);else{ring(c,x+31,y+22,5,'#c8303e');ring(c,x+31,y+22,4,'#c8303e');rect(c,x+29,y+21,5,1,'#c8303e');rect(c,x+31,y+19,1,6,'#c8303e')}}
+  if(e.act==='done'||e.act==='cheer'){if(k<.25)spr(c,ICONS.stamp.rows,x+25,y+8-Math.round((.25-k)*40),ICONS.stamp.pal);else{circ(c,x+31,y+22,5,'#c8303e');circ(c,x+31,y+22,4,'#c8303e');rect(c,x+29,y+21,5,1,'#c8303e');rect(c,x+31,y+19,1,6,'#c8303e')}}
   if(e.act==='sigh')for(let j=0;j<3;j++){const s=(k*10+j*4)%14;rect(c,x+46+j,y+3-s,2,2,`rgba(200,205,215,${Math.max(0,.9-s/14)})`)}}
  tint(c);
  if(PER!=='day'){for(const [wx,wy,r] of CITYWIN){if(PER==='dusk'&&r<.6)continue;const on=Math.sin(t*.3+r*40)>-.85;if(on)rect(c,wx,wy,1,2,r<.15?'#bfe0ff':'#ffd98a')}
