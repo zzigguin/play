@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>조용한 동석 · ax.or.kr</title>
+<meta name="description" content="말없이 함께 머무는 작은 웹 공간들 — 품앗이 텃밭, 야근 사무실">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 조용하고 다정한 입구. IDEA: 마을 어귀의 이정표. PICTURE: 두 공간으로 가는 도트 팻말 카드.
+   COLOUR and TYPE: 밤하늘 남색, 짚 노랑, 잎 초록. Jua + Gowun Dodum. LAYOUT: 제목, 두 카드, 짧은 안내. */
+:root{--bg:#0f1526;--ink:#eef1f6;--dim:#a3adc2;--card:#18213a;--line:#05080f;--hi:#f2c230}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Gowun Dodum",system-ui,sans-serif;min-height:100vh}
+main{max-width:960px;margin:auto;padding:clamp(32px,6vw,72px) max(5vw,16px)}
+h1{margin:0;font:400 clamp(36px,7vw,56px)/1.05 "Jua",sans-serif}
+.lead{margin:10px 0 32px;color:var(--dim);font-size:17px;max-width:60ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:22px}
+a.card{display:block;background:var(--card);border:4px solid var(--line);box-shadow:7px 7px 0 #0008;color:inherit;text-decoration:none;transition:transform .1s}
+a.card:hover{transform:translate(-2px,-2px);box-shadow:9px 9px 0 #0008}
+a.card:focus-visible{outline:3px solid var(--hi);outline-offset:3px}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;border-bottom:4px solid var(--line)}
+.body{padding:16px 18px 18px}
+.body h2{margin:0 0 4px;font:400 26px/1.2 "Jua",sans-serif}
+.body p{margin:0;color:var(--dim)}
+.tag{display:inline-block;margin-top:10px;padding:2px 8px;border:2px solid var(--line);background:var(--hi);color:#2b220e;font:400 14px "Jua",sans-serif}
+footer{margin-top:36px;color:var(--dim);font-size:14px}
+footer a{color:var(--ink)}
+</style>
+</head>
+<body>
+<main>
+  <h1>조용한 동석</h1>
+  <p class="lead">대화창도, 가입도 없어요. 링크로 들어와 같은 공간에 잠시 머물며, 말 대신 작은 몸짓으로 서로의 기척을 나누는 곳입니다.</p>
+  <div class="grid">
+    <a class="card" href="/pumasi/"><canvas id="c1" width="120" height="60" aria-hidden="true"></canvas><div class="body"><h2>품앗이 텃밭 · 원두막</h2><p>고랑 하나 맡아 가꾸다 이웃 밭에 물을 대신 주고, 지치면 원두막에서 쉬어 가요.</p><span class="tag">언제나 열림</span></div></a>
+    <a class="card" href="/yageun/"><canvas id="c2" width="120" height="60" aria-hidden="true"></canvas><div class="body"><h2>야근 사무실</h2><p>불 켜진 책상에 앉아 함께 남은 사람들에게 '수고' 도장을 찍어 줘요. 정시 체크 알림도 있어요.</p><span class="tag">평일 18시~새벽 5시 · 주말 종일</span></div></a>
+  </div>
+  <footer>지금 이 공간에 있는 사람들끼리만 서로 보이고, 이름과 메모는 저장되지 않아요. · <a href="https://www.ax.or.kr">ax.or.kr 블로그</a></footer>
+</main>
+<script>
+{
+const r=(c,x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
+/* 텃밭 */
+const a=document.getElementById('c1').getContext('2d');
+r(a,0,0,120,60,'#1c2a5a');r(a,0,30,120,30,'#2f4a2a');for(let i=0;i<14;i++)r(a,(i*37)%118,(i*13)%24,1,1,'#dfe6ff');
+for(let k=0;k<4;k++){r(a,6+k*18,40,15,12,'#4a2f1c');r(a,7+k*18,41,13,10,'#5a3a24');r(a,13+k*18,34,1,7,'#55a83a');r(a,11+k*18,36,2,1,'#8bd35a');r(a,14+k*18,35,2,1,'#8bd35a');r(a,12+k*18,33,3,3,['#e23b2e','#f2c230','#6b2d7a','#d61f1f'][k])}
+for(let y=14;y<=28;y++){const h=Math.round((y-14)*1.4);r(a,98-h,y,2*h+1,1,'#d9b35a')}r(a,82,30,32,2,'#a87a48');r(a,84,32,2,20,'#6a4a2c');r(a,110,32,2,20,'#6a4a2c');r(a,97,22,3,3,'#ffe08a');
+/* 사무실 */
+const b=document.getElementById('c2').getContext('2d');
+r(b,0,0,120,22,'#141a3a');for(let x=0;x<120;x+=9){const h=6+(x*7)%12;r(b,x,22-h,8,h,'#2a3150');for(let w=0;w<6;w++)if((x+w*5)%3)r(b,x+1+(w%3)*2,23-h+Math.floor(w/3)*3,1,1,'#ffd98a')}
+r(b,0,22,120,38,'#3a4262');for(let k=0;k<3;k++){const x=6+k*40;r(b,x+3,28,12,8,'#2b2f36');r(b,x+4,29,10,6,['#bfe6ff','#15181e','#bfe6ff'][k]);r(b,x,37,32,2,'#c49a6c');r(b,x+1,39,30,7,'#9b7550');if(k!==1){r(b,x+20,30,5,3,'#2b2118');r(b,x+20,33,5,3,'#f2c39b');r(b,x+19,36,7,1,'#eef0f2')}}
+r(b,54,50,12,8,'#fff');r(b,55,51,10,6,'#c8303e');
+}
+</script>
+</body>
+</html>
