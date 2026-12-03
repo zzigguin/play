@@ -353,7 +353,7 @@ function overlay(){const {plots,seats}=LAY;
   s.textContent=short(o.p.name,6)+(o.mine?' (나)':'')+(o.p.place==='hut'?' · 쉬는 중':'');of.append(s)}
  for(const [i,o] of seats){const s=document.createElement('span');s.className='lab'+(o.mine?' me':'');s.style.left=seatX(i)/HW*100+'%';s.style.top=(118+OFF)/HH*100+'%';s.textContent=short(o.p.name,4);oh.append(s)}}
 function bubble(where,x,y,text){if(!text)return;const box=where==='hut'?$('#oh'):$('#of'),W=where==='hut'?HW:FW,H=where==='hut'?HH:FH;
- const b=document.createElement('span');b.className='bub';b.style.left=x/W*100+'%';b.style.top=(y+(where==='hut'?OFF:0))/H*100+'%';b.textContent=text;box.append(b);setTimeout(()=>b.remove(),2700)}
+ const b=document.createElement('span');b.className='bub';b.style.left=x/W*100+'%';b.style.top=(y+(where==='hut'?OFF-(Math.abs(Math.round((x-24)/22))%2?13:0):0))/H*100+'%';b.textContent=text;box.append(b);setTimeout(()=>b.remove(),2700)}
 function addFx(where,x,y,act,text,ic){const e={where,x,y,t0:performance.now(),icon:ic||TOOLFX[act]||null,drops:act==='water'||act==='help'};fx.push(e);setTimeout(()=>{fx=fx.filter(f=>f!==e)},2600);
  bubble(where,x,y,text)}
 function posOf(place,slot){if(place==='hut')return {where:'hut',x:seatX(slot),y:97};const {x,y}=plotXY(slot);return {where:'field',x:x+38,y:y+12}}
@@ -398,7 +398,8 @@ function hear(chg){peers=chg.peers;const mine=chg.peers.find(x=>x.sameTab);if(mi
   const a=String(p.act||''),slot=+p.slot;
   if(a==='help'){const tg=LAY.L.find(o=>o.peer===p.to);if(tg){const i=tg.mine?myPlot():(tg.p.place==='hut'?+tg.p.plot:+tg.p.slot);if(Number.isInteger(i)&&i>=0&&i<PLOTS){const q=plotXY(i);addFx('field',q.x+25,q.y+14,'help','')}}
    if(p.to&&p.to===myPeer&&me&&!AWAY){SES.got++;st.moist=100;save();toast(`${short(p.name,8)} 님이 내 고랑에 물을 대신 줬어요`);push()}}
-  else if(a==='eat'&&p.place==='hut'&&Number.isInteger(slot)){const c=CN[p.w]?p.w:'melon';addFx('hut',seatX(slot),97,'eat',EAT[c],'f_'+c)}
+  else if(a==='eat'&&p.place==='hut'&&Number.isInteger(slot)){const c=CN[p.w]?p.w:'melon';addFx('hut',seatX(slot),97,'eat',EAT[c]+' 같이 드세요','f_'+c);shareFood(slot,c,p.name)}
+  else if(a==='melon'&&p.place==='hut'&&Number.isInteger(slot)){addFx('hut',seatX(slot),97,'melon',FX.hut.melon);shareFood(slot,'melon',p.name)}
   else if(a==='star'&&p.place==='hut'&&Number.isInteger(slot)){const night=PER!=='day';addFx('hut',seatX(slot),97,'star',night?'와, 불꽃놀이다!':'구름 구경 중');if(night)launchFW(3)}
   else if(Number.isInteger(slot)){const place=p.place==='hut'?'hut':'field';if(FX[place][a]){const q=posOf(place,slot);addFx(q.where,q.x,q.y,a,FX[place][a])}}}
  if(me&&!switching){const mine=since,ahead=peers.filter(x=>!x.sameTab&&x.kind==='viewer'&&(x.presence||{}).name&&!(x.presence||{}).out&&(+x.presence.since<mine||(+x.presence.since===mine&&x.peer<myPeer))).length;
@@ -408,7 +409,8 @@ function hear(chg){peers=chg.peers;const mine=chg.peers.find(x=>x.sameTab);if(mi
 
 /* ── 입력 ───────────────────────────── */
 $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!me||b.disabled||AWAY)return;const a=b.dataset.a;if(a==='home'){goHome(false);return}
- if(a==='eat'){const c=pickFood();if(!c){toast('바구니가 비었어요. 텃밭에서 수확해 오세요');return}st.basket[c]--;save();panel.k='';act('eat',{w:c});const q=posOf('hut',st.slot);addFx('hut',q.x,q.y,'eat',EAT[c],'f_'+c);return}
+ if(a==='eat'){const c=pickFood();if(!c){toast('바구니가 비었어요. 텃밭에서 수확해 오세요');return}st.basket[c]--;save();panel.k='';act('eat',{w:c});const q=posOf('hut',st.slot);addFx('hut',q.x,q.y,'eat',EAT[c]+' 같이 드세요','f_'+c);shareFood(st.slot,c,null);return}
+ if(a==='melon'){act('melon');const q=posOf('hut',st.slot);addFx('hut',q.x,q.y,'melon',FX.hut.melon);shareFood(st.slot,'melon',null);return}
  if(a==='star'){act('star');const q=posOf('hut',st.slot),night=PER!=='day';addFx('hut',q.x,q.y,'star',night?'와, 불꽃놀이다!':'구름 구경 중');if(night)launchFW(5);return}
  if(a==='water')st.moist=100;else if(a==='weed')st.weeds=0;
  else if(a==='harvest'){st.harvest++;st.basket[me.crop]=(st.basket[me.crop]||0)+1;st.progress=0;st.moist=Math.max(st.moist,40);toast(`${CN[me.crop]} 수확! 바구니에 담았어요. 원두막에서 새참으로 먹을 수 있어요`)}
@@ -425,6 +427,14 @@ $('#cf').addEventListener('click',e=>{if(!me||AWAY)return;const r=e.currentTarge
 function basketTotal(){let n=0;for(const k in st.basket)n+=Math.max(0,+st.basket[k]||0);return n}
 function pickFood(){let best=null,n=0;for(const k in st.basket){const v=+st.basket[k]||0;if(CN[k]&&v>n){n=v;best=k}}return best}
 function basketText(){const a=Object.entries(st.basket).filter(([k,v])=>CN[k]&&v>0).map(([k,v])=>`${CN[k]} ${v}`);return a.length?a.join(', '):'비었음'}
+/* 원두막 나눠 먹기: 같은 원두막에 앉은 사람들이 한 입씩 같이 먹는다 */
+const eul=w=>((w.charCodeAt(w.length-1)-0xAC00)%28?'을':'를');
+const THANKS=['잘 먹을게요!','고마워요!','냠냠, 맛있다','같이 먹으니 더 맛있네'];
+function shareFood(fromSlot,c,giver){const seats=LAY.seats;let k=0;
+ for(const [i,o] of seats){if(i===fromSlot)continue;const d=350+k*300;k++;
+  setTimeout(()=>addFx('hut',seatX(i),97,'eat',THANKS[i%THANKS.length],'f_'+c),d);
+  if(o.mine&&giver){SES.got++;setTimeout(()=>toast(`${short(giver,8)} 님이 나눠 준 ${CN[c]}${eul(CN[c])} 같이 먹었어요`),d)}}
+ if(!giver&&k)setTimeout(()=>toast(`원두막 이웃 ${k}명과 ${CN[c]}${eul(CN[c])} 나눠 먹었어요`),400)}
 /* ── 밤하늘 불꽃놀이 ── */
 let FWK=[],FIN=false;const FWC=['255,90,90','255,210,90','120,200,255','170,255,140','255,140,230'];
 function launchFW(n){const now=performance.now();for(let i=0;i<n;i++){const where=Math.random()<.6?'hut':'field',W=where==='hut'?HW:FW;
