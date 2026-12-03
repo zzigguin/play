@@ -204,23 +204,31 @@ const PREFIX='yageun-';
 /* ── Supabase 실시간 연결 (누구나 링크로 접속) ── */
 const SB_URL='https://jobymggbqoublydupudy.supabase.co',SB_KEY='sb_publishable_KMrmem25dfAgvrCBWvr66g_tJ6JFlKw';
 const MYID=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
-function makeRoom(sb,name){let state={},cbs=[],ch=null,ready=false,tT=null;
- const peersNow=()=>{const ps=[],st=ch?ch.presenceState():{};for(const k in st){const m=st[k];if(!m||!m.length)continue;const meta=Object.assign({},m[m.length-1]);delete meta.presence_ref;
+function makeRoom(sb,name){let state={},cbs=[],ch=null,ready=false,tT=null,lastTrack=0,acts={};
+ /* Supabase 무료 한도: 기척(presence) 갱신은 30초에 5번까지. 그래서 자리·상태는 7초에 한 번만 모아 보내고,
+    물 주기·도장 같은 순간 행동(act/at/to)은 기척 대신 브로드캐스트로 바로 보낸다. */
+ const MOMENT=['act','at','to'],GAP=7000;
+ const peersNow=()=>{const ps=[],st=ch?ch.presenceState():{};for(const k in st){const m=st[k];if(!m||!m.length)continue;const meta=Object.assign({},m[m.length-1],acts[k]||{});delete meta.presence_ref;
   ps.push({peer:k,by:null,isMe:k===MYID,sameTab:k===MYID,kind:'viewer',guest:false,presence:meta,updatedAt:Date.now()})}return ps};
  const emit=()=>{const ps=peersNow();for(const f of cbs)f({peers:ps,joined:ps,updated:ps,left:[]})};
- const flush=()=>{if(!ready)return;clearTimeout(tT);tT=setTimeout(()=>{ch.track(state).catch(()=>{})},120)};
+ const doTrack=()=>{if(!ready)return;lastTrack=Date.now();ch.track(state).catch(()=>{})};
+ const flush=()=>{if(!ready)return;clearTimeout(tT);const wait=Math.max(150,GAP-(Date.now()-lastTrack));tT=setTimeout(doTrack,wait)};
  const api={name,
-  presence:async p=>{for(const k in p){if(p[k]===null)delete state[k];else state[k]=p[k]}flush()},
+  presence:async p=>{let changed=false,m=null;for(const k in p){if(MOMENT.includes(k)){if(p[k]!==null){m=m||{};m[k]=p[k]}continue}
+    const v=p[k];if(v===null){if(k in state){delete state[k];changed=true}}else if(JSON.stringify(state[k])!==JSON.stringify(v)){state[k]=v;changed=true}}
+   if(m&&m.at&&ready)ch.send({type:'broadcast',event:'act',payload:Object.assign({key:MYID},m)}).catch(()=>{});
+   if(changed)flush()},
   onPeers:f=>{cbs.push(f);setTimeout(emit,0);return()=>{cbs=cbs.filter(x=>x!==f)}},
   leave:async()=>{cbs=[];try{await ch.untrack();await sb.removeChannel(ch)}catch(_){}},
   join:async n=>{const r=await makeRoom(sb,PREFIX+n);if(!r)throw new Error('join');return r}};
  return new Promise(res=>{let done=false;const fin=v=>{if(!done){done=true;res(v)}};
-  ch=sb.channel(name,{config:{presence:{key:MYID}}});ch.on('presence',{event:'sync'},emit);
-  ch.subscribe(s=>{if(s==='SUBSCRIBED'){ready=true;flush();fin(api)}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'){ready=false;fin(null)}else if(s==='CLOSED')ready=false});setTimeout(()=>fin(null),10000);
-  /* 스스로 고치기: 내 기척이 방에서 빠져 있으면 다시 알림 (탭 전환·절전·재연결 대비) */
-  const heal=()=>{if(!ch||!ready||!Object.keys(state).length)return;const st=ch.presenceState();if(!st[MYID]||!st[MYID].length)ch.track(state).catch(()=>{})};
-  const hT=setInterval(heal,10000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(heal,1500)});window.addEventListener('online',()=>setTimeout(heal,3000));
-  const leave0=api.leave;api.leave=async()=>{clearInterval(hT);ready=false;state={};return leave0()}})}
+  ch=sb.channel(name,{config:{presence:{key:MYID},broadcast:{self:false}}});ch.on('presence',{event:'sync'},emit);
+  ch.on('broadcast',{event:'act'},({payload})=>{if(!payload||typeof payload.key!=='string')return;const a={};for(const k of MOMENT)if(k in payload)a[k]=payload[k];acts[payload.key]=a;emit()});
+  ch.subscribe(s=>{if(s==='SUBSCRIBED'){ready=true;if(Object.keys(state).length)flush();fin(api)}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'){ready=false;fin(null)}else if(s==='CLOSED')ready=false});setTimeout(()=>fin(null),10000);
+  /* 스스로 고치기: 내 기척이 방에서 빠져 있으면 다시 알림 (한도 안에서) */
+  const heal=()=>{if(!ch||!ready||!Object.keys(state).length)return;const st=ch.presenceState();if(!st[MYID]||!st[MYID].length)flush()};
+  const hT=setInterval(heal,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(heal,1500)});window.addEventListener('online',()=>setTimeout(heal,3000));
+  const leave0=api.leave;api.leave=async()=>{clearInterval(hT);clearTimeout(tT);ready=false;state={};return leave0()}})}
 
 const $=s=>document.querySelector(s);
 const W=320,H=204,N=12,CAP=12;
