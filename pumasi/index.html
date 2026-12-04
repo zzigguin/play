@@ -55,6 +55,8 @@ h1{margin:0;font:400 clamp(30px,5vw,46px)/1.05 "Jua",sans-serif;letter-spacing:.
 .meter span{display:flex;justify-content:space-between;font-size:14px;color:var(--dim)}
 .seg{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;margin-top:4px}
 .seg i{height:12px;background:var(--bg);border:2px solid var(--line)}
+.lvl{margin:0 0 12px}.lvl span{display:flex;justify-content:space-between;align-items:baseline}.lvl b{font:400 20px "Jua",sans-serif;font-weight:400}.lvl em{font-style:normal;font-size:14px;color:var(--dim)}.lvl small{display:block;margin-top:4px;font-size:13px;color:var(--dim)}
+.seg.l i.on{background:#e3bd5f}
 .seg.g i.on{background:#55a83a}.seg.w i.on{background:#4f8fd6}
 .facts{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--dim)}
 .facts b{color:var(--ink);font-weight:400}
@@ -118,6 +120,7 @@ input[type=text]{width:100%;min-height:44px;font:16px "Gowun Dodum",sans-serif;b
   </div>
   <div class="card" aria-live="polite">
     <h2 id="mt">내 고랑</h2>
+    <div class="lvl"><span><b id="lvN">새내기 농부</b> <em id="lvS">Lv1</em></span><div class="seg l" id="ls"></div><small>수확물을 원두막 이웃과 나눠 먹을 때 가장 많이 올라요</small></div>
     <div class="meter"><span><em style="font-style:normal">자람</em><b id="gv">0%</b></span><div class="seg g" id="gs"></div></div>
     <div class="meter"><span><em style="font-style:normal">흙 촉촉함</em><b id="wv">0%</b></span><div class="seg w" id="ws"></div></div>
     <div class="facts"><span>잡초 <b id="wd">0</b></span><span>수확 <b id="hv">0</b>번</span><span>품앗이 <b id="bn">×1.0</b></span><span>바구니 <b id="bk">비었음</b></span></div>
@@ -272,10 +275,19 @@ const BG_H=bake(HW,HH,c=>{c.translate(0,OFF);
 
 /* ── 상태 ─────────────────────────────── */
 let lobby=null,vroom=null,lobbyPeers=[],lobbyAt=0,unsub=null,switching=false,myPeer=MYID,peers=[],me=null,since=Date.now(),seen=new Map(),fx=[],tick=0;
-let AWAY=false,SES={water:0,weed:0,harvest:0,help:0,got:0,eat:0,t0:Date.now()},lastActive=Date.now();
-let st={progress:0,moist:60,weeds:0,harvest:0,place:'field',slot:0,plot:0,basket:{}};
+let AWAY=false,SES={water:0,weed:0,harvest:0,help:0,got:0,eat:0,xp:0,t0:Date.now()},lastActive=Date.now();
+let st={progress:0,moist:60,weeds:0,harvest:0,place:'field',slot:0,plot:0,basket:{},xp:0};
 try{const s=JSON.parse(localStorage.getItem('pumasi2')||'null');if(s){me=s.me||null;Object.assign(st,s.st||{})}}catch(_){}
 if(!st.basket||typeof st.basket!=='object')st.basket={};
+/* ── 농부 등급: 수확물 나누기 중심, 이 기기에만 쌓임 ── */
+const LEVELS=[[0,'새내기 농부'],[30,'텃밭지기'],[80,'품앗이 일꾼'],[160,'마을 어른'],[300,'이장님']];
+const HATS=['#e8c46a','#9ccc65','#64b5f6','#e57373','#ffd54f'];
+const lvIdx=xp=>{let i=0;for(let k=0;k<LEVELS.length;k++)if((+xp||0)>=LEVELS[k][0])i=k;return i};
+const hatOf=lv=>HATS[Math.max(0,Math.min(HATS.length-1,(+lv||1)-1))];
+function gainXP(n,why){if(!n)return;const before=lvIdx(st.xp);st.xp=(+st.xp||0)+n;SES.xp=(SES.xp||0)+n;save();const after=lvIdx(st.xp);
+ if(after>before){const q=posOf(st.place,st.slot);setTimeout(()=>{addFx(q.where,q.x,q.y,'arrive',`등급 업! ${LEVELS[after][1]}`);toast(`축하해요! '${LEVELS[after][1]}' 등급이 되었어요. 모자 색이 바뀌어요`);launchFW(3)},900)}
+ else if(why)toast(why);
+ panel.k='';push()}
 const save=()=>{try{localStorage.setItem('pumasi2',JSON.stringify({me,st}))}catch(_){}};
 const VN=['감나무골','버들골','솔밭골','대추골','매화골','앵두골','밤나무골','오동골','살구골','은행골'];
 const vname=v=>VN[v-1]||`${v}번 마을`;
@@ -286,8 +298,8 @@ const hash=s=>[...String(s)].reduce((a,ch)=>a*31+ch.charCodeAt(0)|0,7)>>>0;
 const short=(s,n)=>{s=String(s||'');return s.length>n?s.slice(0,n)+'…':s};
 const okCol=c=>SHIRTS.includes(c)?c:SHIRTS[0];
 function folks(){const L=[];
- if(me&&!AWAY)L.push({peer:myPeer||'me',mine:true,p:{name:me.name,crop:me.crop,col:me.col,place:st.place,slot:st.slot,plot:myPlot(),stage:stageOf(),weeds:st.weeds,wet:st.moist>0}});
- for(const x of peers){if(x.sameTab||x.kind!=='viewer')continue;const p=x.presence||{};if(!p.name||p.out)continue;L.push({peer:x.peer,mine:false,p})}return L}
+ if(me&&!AWAY)L.push({peer:myPeer||'me',mine:true,p:{name:me.name,crop:me.crop,col:me.col,place:st.place,slot:st.slot,plot:myPlot(),stage:stageOf(),weeds:st.weeds,wet:st.moist>0,lv:lvIdx(st.xp)+1}});
+ for(const x of peers){if(x.sameTab||x.kind!=='viewer')continue;const p0=x.presence||{};if(!p0.name||p0.out)continue;const g=+p0.g;const p=Number.isFinite(g)?Object.assign({},p0,{stage:Math.floor(g/100),weeds:Math.floor(g/10)%10,wet:!!(g%10)}):p0;L.push({peer:x.peer,mine:false,p})}return L}
 function layout(){const L=folks(),plots=new Map(),seats=new Map();
  for(const o of L){const pi=o.mine?myPlot():(o.p.place==='hut'?+o.p.plot:+o.p.slot);if(Number.isInteger(pi)&&pi>=0&&pi<PLOTS&&(!plots.has(pi)||o.mine))plots.set(pi,o);
   if(o.p.place==='hut'){const si=+o.p.slot;if(Number.isInteger(si)&&si>=0&&si<SEATS&&(!seats.has(si)||o.mine))seats.set(si,o)}}
@@ -310,7 +322,7 @@ function fireflies(c,n,W,y0,h,t,seed){if(PER==='day')return;for(let i=0;i<n;i++)
 
 /* ── 장면 그리기 ─────────────────────── */
 const cf=$('#cf').getContext('2d'),ch=$('#ch').getContext('2d');
-function person(c,o,x,y,sit,t){const pal={h:'#e8c46a',s:'#f2c39b',e:'#3b2a1e',c:okCol(o.p.col),p:'#4a4e69',k:'#3b2a1e'};
+function person(c,o,x,y,sit,t){const pal={h:hatOf(o.p.lv),s:'#f2c39b',e:'#3b2a1e',c:okCol(o.p.col),p:'#4a4e69',k:'#3b2a1e'};
  const bob=(Math.floor(t*1.6+(hash(o.peer)%7))%2);spr(c,sit?P_SIT:P_STAND,x-4,y+(sit?0:bob),pal);if(o.p.place==='hut'&&bob&&sit)rect(c,x-4,y+2,9,1,'#d6ad55')}
 function drawField(t){const c=cf;skyFill(c,FW,70);
  if(PER!=='night'){for(let i=0;i<3;i++){const x=((t*(2+i)+i*90)%(FW+40))-30;cloud(c,x|0,10+i*12)}}
@@ -350,7 +362,7 @@ function drawHut(t){const c=ch;skyFill(c,HW,122+OFF);c.save();c.translate(0,OFF)
 function overlay(){const {plots,seats}=LAY;
  const of=$('#of'),oh=$('#oh');of.querySelectorAll('.lab').forEach(e=>e.remove());oh.querySelectorAll('.lab').forEach(e=>e.remove());
  for(const [i,o] of plots){const {x,y}=plotXY(i),s=document.createElement('span');s.className='lab'+(o.mine?' me':'');s.style.left=(x+25)/FW*100+'%';s.style.top=(y+33)/FH*100+'%';
-  s.textContent=short(o.p.name,6)+(o.mine?' (나)':'')+(o.p.place==='hut'?' · 쉬는 중':'');of.append(s)}
+  s.textContent=short(o.p.name,6)+' Lv'+Math.max(1,Math.min(5,+o.p.lv||1))+(o.mine?' (나)':'')+(o.p.place==='hut'?' · 쉬는 중':'');of.append(s)}
  for(const [i,o] of seats){const s=document.createElement('span');s.className='lab'+(o.mine?' me':'');s.style.left=seatX(i)/HW*100+'%';s.style.top=(118+OFF)/HH*100+'%';s.textContent=short(o.p.name,4);oh.append(s)}}
 function bubble(where,x,y,text){if(!text)return;const box=where==='hut'?$('#oh'):$('#of'),W=where==='hut'?HW:FW,H=where==='hut'?HH:FH;
  const b=document.createElement('span');b.className='bub';b.style.left=x/W*100+'%';b.style.top=(y+(where==='hut'?OFF-(Math.abs(Math.round((x-24)/22))%2?13:0):0))/H*100+'%';b.textContent=text;box.append(b);setTimeout(()=>b.remove(),2700)}
@@ -369,7 +381,7 @@ function panel(){
  const hn=L.filter(o=>o.p.place==='hut').map(o=>short(o.p.name,8)+(o.mine?'(나)':''));$('#who').textContent=hn.length?'원두막: '+hn.join(', '):'원두막이 비어 있어요';
  if(!me)return;const g=Math.min(100,Math.round(st.progress)),w=Math.round(Math.max(0,st.moist));
  $('#mt').textContent=`내 고랑 · ${CN[me.crop]||'작물'}`;$('#gv').textContent=g>=100?'다 익었어요':g+'%';segs($('#gs'),g);
- $('#wv').textContent=w?w+'%':'말랐어요';segs($('#ws'),w);$('#wd').textContent=st.weeds;$('#hv').textContent=st.harvest;$('#bn').textContent='×'+bonus().toFixed(1);$('#bk').textContent=basketText();
+ $('#wv').textContent=w?w+'%':'말랐어요';segs($('#ws'),w);$('#wd').textContent=st.weeds;$('#hv').textContent=st.harvest;$('#bn').textContent='×'+bonus().toFixed(1);$('#bk').textContent=basketText();{const xp=+st.xp||0,i=lvIdx(xp),cur=LEVELS[i][0],nx=LEVELS[i+1];$('#lvN').textContent=LEVELS[i][1];$('#lvS').textContent=nx?`Lv${i+1} · ${xp}점 · 다음 등급까지 ${nx[0]-xp}점`:`Lv${i+1} · ${xp}점 · 최고 등급`;segs($('#ls'),nx?Math.round((xp-cur)/(nx[0]-cur)*100):100)}
  const inHut=st.place==='hut';$('#pt').textContent=inHut?'원두막에서':'텃밭 도구함';
  const T=(a,ic,l,dis,cls)=>`<button class="tool ${cls||''}" data-a="${a}" ${dis?'disabled':''}><img src="${ICON[ic]}" alt="">${l}</button>`;
  const key=(inHut?'h':'f')+(g>=100?1:0)+(st.weeds?1:0)+(hutFull()?1:0)+'b'+basketTotal()+(pickFood()||'');if(panel.k!==key){panel.k=key;
@@ -390,7 +402,7 @@ function pick(place,want){const used=new Set();for(const x of peers){if(x.sameTa
   const earlier=+p.since<since||(+p.since===since&&x.peer<myPeer);if(!earlier)continue;
   if(place==='field')used.add(p.place==='hut'?+p.plot:+p.slot);else if(p.place==='hut')used.add(+p.slot)}
  const n=place==='field'?PLOTS:SEATS;if(Number.isInteger(want)&&want>=0&&want<n&&!used.has(want))return want;for(let i=0;i<n;i++)if(!used.has(i))return i;return want||0}
-function push(extra){if(!me||AWAY)return;refresh();if(vroom)vroom.presence({name:me.name,crop:me.crop,col:me.col,place:st.place,slot:st.slot,plot:myPlot(),stage:stageOf(),weeds:st.weeds,wet:st.moist>0,since,out:null,act:null,to:null,...(extra||{})}).catch(()=>{})}
+function push(extra){if(!me||AWAY)return;refresh();if(vroom)vroom.presence({name:me.name,crop:me.crop,col:me.col,place:st.place,slot:st.slot,plot:myPlot(),g:stageOf()*100+Math.min(9,st.weeds)*10+(st.moist>0?1:0),lv:lvIdx(st.xp)+1,since,out:null,act:null,to:null,...(extra||{})}).catch(()=>{})}
 function act(a,extra){if(a in SES)SES[a]++;push({act:a,at:Date.now(),...(extra||{})})}
 function hear(chg){peers=chg.peers;const mine=chg.peers.find(x=>x.sameTab);if(mine)myPeer=mine.peer;LAY=layout();
  for(const x of [...chg.joined,...chg.updated]){if(x.sameTab||x.kind!=='viewer')continue;const p=x.presence||{},at=+p.at||0;
@@ -398,7 +410,7 @@ function hear(chg){peers=chg.peers;const mine=chg.peers.find(x=>x.sameTab);if(mi
   const a=String(p.act||''),slot=+p.slot;
   if(a==='help'){const tg=LAY.L.find(o=>o.peer===p.to);if(tg){const i=tg.mine?myPlot():(tg.p.place==='hut'?+tg.p.plot:+tg.p.slot);if(Number.isInteger(i)&&i>=0&&i<PLOTS){const q=plotXY(i);addFx('field',q.x+25,q.y+14,'help','')}}
    if(p.to&&p.to===myPeer&&me&&!AWAY){SES.got++;st.moist=100;save();toast(`${short(p.name,8)} 님이 내 고랑에 물을 대신 줬어요`);push()}}
-  else if(a==='eat'&&p.place==='hut'&&Number.isInteger(slot)){const c=CN[p.w]?p.w:'melon';addFx('hut',seatX(slot),97,'eat',EAT[c]+' 같이 드세요','f_'+c);shareFood(slot,c,p.name)}
+  else if(a==='eat'&&p.place==='hut'&&Number.isInteger(slot)){const c=CN[p.w]?p.w:'melon';addFx('hut',seatX(slot),97,'eat',EAT[c]+' 같이 드세요','f_'+c);shareFood(slot,c,p.name,true)}
   else if(a==='melon'&&p.place==='hut'&&Number.isInteger(slot)){addFx('hut',seatX(slot),97,'melon',FX.hut.melon);shareFood(slot,'melon',p.name)}
   else if(a==='star'&&p.place==='hut'&&Number.isInteger(slot)){const night=PER!=='day';addFx('hut',seatX(slot),97,'star',night?'와, 불꽃놀이다!':'구름 구경 중');if(night)launchFW(3)}
   else if(Number.isInteger(slot)){const place=p.place==='hut'?'hut':'field';if(FX[place][a]){const q=posOf(place,slot);addFx(q.where,q.x,q.y,a,FX[place][a])}}}
@@ -409,11 +421,11 @@ function hear(chg){peers=chg.peers;const mine=chg.peers.find(x=>x.sameTab);if(mi
 
 /* ── 입력 ───────────────────────────── */
 $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!me||b.disabled||AWAY)return;const a=b.dataset.a;if(a==='home'){goHome(false);return}
- if(a==='eat'){const c=pickFood();if(!c){toast('바구니가 비었어요. 텃밭에서 수확해 오세요');return}st.basket[c]--;save();panel.k='';act('eat',{w:c});const q=posOf('hut',st.slot);addFx('hut',q.x,q.y,'eat',EAT[c]+' 같이 드세요','f_'+c);shareFood(st.slot,c,null);return}
+ if(a==='eat'){const c=pickFood();if(!c){toast('바구니가 비었어요. 텃밭에서 수확해 오세요');return}st.basket[c]--;save();panel.k='';act('eat',{w:c});const q=posOf('hut',st.slot);addFx('hut',q.x,q.y,'eat',EAT[c]+' 같이 드세요','f_'+c);shareFood(st.slot,c,null,true);return}
  if(a==='melon'){act('melon');const q=posOf('hut',st.slot);addFx('hut',q.x,q.y,'melon',FX.hut.melon);shareFood(st.slot,'melon',null);return}
  if(a==='star'){act('star');const q=posOf('hut',st.slot),night=PER!=='day';addFx('hut',q.x,q.y,'star',night?'와, 불꽃놀이다!':'구름 구경 중');if(night)launchFW(5);return}
  if(a==='water')st.moist=100;else if(a==='weed')st.weeds=0;
- else if(a==='harvest'){st.harvest++;st.basket[me.crop]=(st.basket[me.crop]||0)+1;st.progress=0;st.moist=Math.max(st.moist,40);toast(`${CN[me.crop]} 수확! 바구니에 담았어요. 원두막에서 새참으로 먹을 수 있어요`)}
+ else if(a==='harvest'){st.harvest++;setTimeout(()=>gainXP(3),0);st.basket[me.crop]=(st.basket[me.crop]||0)+1;st.progress=0;st.moist=Math.max(st.moist,40);toast(`${CN[me.crop]} 수확! 바구니에 담았어요. 원두막에서 새참으로 먹을 수 있어요`)}
  else if(a==='tohut'){st.plot=st.slot;st.place='hut';st.slot=pick('hut',0)}
  else if(a==='tofield'){st.place='field';st.slot=pick('field',st.plot??0)}
  const arrive=a==='tohut'||a==='tofield',code=arrive?'arrive':a;save();panel.k='';act(code);
@@ -430,11 +442,12 @@ function basketText(){const a=Object.entries(st.basket).filter(([k,v])=>CN[k]&&v
 /* 원두막 나눠 먹기: 같은 원두막에 앉은 사람들이 한 입씩 같이 먹는다 */
 const eul=w=>((w.charCodeAt(w.length-1)-0xAC00)%28?'을':'를');
 const THANKS=['잘 먹을게요!','고마워요!','냠냠, 맛있다','같이 먹으니 더 맛있네'];
-function shareFood(fromSlot,c,giver){const seats=LAY.seats;let k=0;
+function shareFood(fromSlot,c,giver,xp){const seats=LAY.seats;let k=0;
  for(const [i,o] of seats){if(i===fromSlot)continue;const d=350+k*300;k++;
   setTimeout(()=>addFx('hut',seatX(i),97,'eat',THANKS[i%THANKS.length],'f_'+c),d);
-  if(o.mine&&giver){SES.got++;setTimeout(()=>toast(`${short(giver,8)} 님이 나눠 준 ${CN[c]}${eul(CN[c])} 같이 먹었어요`),d)}}
- if(!giver&&k)setTimeout(()=>toast(`원두막 이웃 ${k}명과 ${CN[c]}${eul(CN[c])} 나눠 먹었어요`),400)}
+  if(o.mine&&giver){SES.got++;if(xp)setTimeout(()=>gainXP(2),d+100);setTimeout(()=>toast(`${short(giver,8)} 님이 나눠 준 ${CN[c]}${eul(CN[c])} 같이 먹었어요`),d)}}
+ if(!giver&&k)setTimeout(()=>toast(`원두막 이웃 ${k}명과 ${CN[c]}${eul(CN[c])} 나눠 먹었어요`+(xp?` · 경험치 +${10*Math.min(k,3)}`:'')),400);
+ if(!giver&&k&&xp)setTimeout(()=>gainXP(10*Math.min(k,3)),500)}
 /* ── 밤하늘 불꽃놀이 ── */
 let FWK=[],FIN=false;const FWC=['255,90,90','255,210,90','120,200,255','170,255,140','255,140,230'];
 function launchFW(n){const now=performance.now();for(let i=0;i<n;i++){const where=Math.random()<.6?'hut':'field',W=where==='hut'?HW:FW;
@@ -471,9 +484,9 @@ function goHome(auto){if(!me||AWAY)return;AWAY=true;
  peers=[];seen=new Map();refresh();
  const m=Math.max(1,Math.round((Date.now()-SES.t0)/60000));
  $('#homeT').textContent=auto?'한 시간 동안 기척이 없어 집으로 모셔다 드렸어요':`${me.name} 님, 오늘도 수고 많으셨어요`;
- const L=$('#homeL');L.innerHTML='';for(const [k,v] of [['머문 시간',m>=60?Math.floor(m/60)+'시간 '+m%60+'분':m+'분'],['물 주기',SES.water+'번'],['김매기',SES.weed+'번'],['수확',SES.harvest+'번'],['이웃 고랑 도움',SES.help+'번'],['받은 도움',SES.got+'번']]){const li=document.createElement('li');li.append(k+' ');const b=document.createElement('b');b.textContent=v;li.append(b);L.append(li)}
+ const L=$('#homeL');L.innerHTML='';for(const [k,v] of [['머문 시간',m>=60?Math.floor(m/60)+'시간 '+m%60+'분':m+'분'],['물 주기',SES.water+'번'],['김매기',SES.weed+'번'],['수확',SES.harvest+'번'],['이웃 고랑 도움',SES.help+'번'],['받은 도움',SES.got+'번'],['얻은 경험치',(SES.xp||0)+'점']]){const li=document.createElement('li');li.append(k+' ');const b=document.createElement('b');b.textContent=v;li.append(b);L.append(li)}
  drawHome();$('#home').hidden=false;$('#homeBack').focus()}
-$('#homeBack').addEventListener('click',()=>{$('#home').hidden=true;AWAY=false;SES={water:0,weed:0,harvest:0,help:0,got:0,eat:0,t0:Date.now()};lastActive=Date.now();since=Date.now();st.place='field';panel.k='';push();
+$('#homeBack').addEventListener('click',()=>{$('#home').hidden=true;AWAY=false;SES={water:0,weed:0,harvest:0,help:0,got:0,eat:0,xp:0,t0:Date.now()};lastActive=Date.now();since=Date.now();st.place='field';panel.k='';push();
  goVillage().then(()=>setTimeout(()=>{st.slot=pick('field',st.slot);st.plot=st.slot;save();const q=posOf('field',st.slot);addFx('field',q.x,q.y,'arrive',FX.field.arrive);act('arrive')},600))});
 
 /* 풀벌레 소리 */
@@ -488,7 +501,7 @@ function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');cl
 $('#crops').innerHTML=CROPS.map((c,i)=>`<label><input type="radio" name="crop" value="${c[0]}" ${i?'':'checked'}>${c[1]}</label>`).join('');
 $('#cols').innerHTML=SHIRTS.map((c,i)=>`<label aria-label="옷 색 ${i+1}"><input type="radio" name="col" value="${c}" ${i?'':'checked'}><span style="background:${c}"></span></label>`).join('');
 $('#jf').addEventListener('submit',e=>{e.preventDefault();const crop=(document.querySelector('input[name=crop]:checked')||{}).value||'tomato',col=okCol((document.querySelector('input[name=col]:checked')||{}).value);
- const newCrop=!me||me.crop!==crop;me={name:$('#nm').value.trim().slice(0,8)||'이웃',crop,col};AWAY=false;SES={water:0,weed:0,harvest:0,help:0,got:0,eat:0,t0:Date.now()};lastActive=Date.now();if(newCrop){st.progress=0;st.weeds=0;st.moist=60}
+ const newCrop=!me||me.crop!==crop;me={name:$('#nm').value.trim().slice(0,8)||'이웃',crop,col};AWAY=false;SES={water:0,weed:0,harvest:0,help:0,got:0,eat:0,xp:0,t0:Date.now()};lastActive=Date.now();if(newCrop){st.progress=0;st.weeds=0;st.moist=60}
  st.place='field';since=Date.now();st.slot=pick('field',st.slot);st.plot=st.slot;save();$('#join').hidden=true;panel.k='';push();
  goVillage().then(()=>setTimeout(()=>{st.slot=pick('field',st.slot);st.plot=st.slot;save();const q=posOf('field',st.slot);addFx('field',q.x,q.y,'arrive',FX.field.arrive);act('arrive')},600))});
 if(me){$('#nm').value=me.name||'';for(const [n,v] of [['crop',me.crop],['col',me.col]]){const r=document.querySelector(`input[name=${n}][value="${v}"]`);if(r)r.checked=true}}
