@@ -88,6 +88,14 @@ input[type=text]{width:100%;min-height:44px;font:16px "Gowun Dodum",sans-serif;b
 .dlg .hrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .dlg .go.out{background:#3d4a7a}
 .dlg .hbox li b{font:400 18px "Jua",sans-serif}
+.say{margin-top:14px;padding-top:12px;border-top:3px dashed var(--line)}
+.say h3{margin:0 0 8px;font:400 18px "Jua",sans-serif}
+.say label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--dim);margin-bottom:8px}
+.say select{min-height:40px;font:15px "Gowun Dodum",sans-serif;color:var(--ink);background:var(--bg);border:3px solid var(--line);padding:0 8px;max-width:220px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:0 12px;background:var(--bg);border:3px solid var(--line);box-shadow:2px 2px 0 var(--sh);cursor:pointer;font:400 15px "Jua",sans-serif;color:var(--ink)}
+.chip:hover{transform:translate(-1px,-1px)}.chip:active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--sh)}
+.chip:focus-visible{outline:3px solid var(--acc);outline-offset:2px}.chip:disabled{opacity:.4;cursor:default;transform:none}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#fbf7e9;color:#1f2a1a;border:3px solid #1f1a12;box-shadow:4px 4px 0 #0006;padding:10px 16px;font-size:15px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:8;max-width:90vw}
 .toast.show{opacity:1}
 @media(max-width:760px){.frame{grid-template-columns:1fr}.panel{grid-template-columns:1fr}.tool{min-width:68px}}
@@ -117,6 +125,7 @@ input[type=text]{width:100%;min-height:44px;font:16px "Gowun Dodum",sans-serif;b
     <div class="tools" id="tools"></div>
     <p class="hint" id="hint"></p>
     <p class="who" id="who"></p>
+    <div class="say" id="say"><h3>한마디 건네기</h3><label for="sayTo">누구에게<select id="sayTo"><option value="">모두에게</option></select></label><div class="chips" id="sayChips"></div></div>
   </div>
   <div class="card" aria-live="polite">
     <h2 id="mt">내 고랑</h2>
@@ -390,7 +399,7 @@ function panel(){
   $('#tools').innerHTML=inHut?T('eat','f_'+(pickFood()||me.crop),'새참 먹기 '+basketTotal(),!basketTotal())+T('fan','fan','부채질')+T('melon','melon','수박 나누기')+T('star','star','하늘 보기')+T('doze','zzz','꾸벅꾸벅')+T('tofield','sprout','텃밭으로',0,'move')+T('home','gate','집에 가기',0,'home')
   :T('water','can','물 주기')+T('weed','hoe','김매기',!st.weeds)+T('harvest','basket','수확하기',g<100)+(hutFull()?T('tohut','hut','원두막 만석',1,'move'):T('tohut','hut','원두막 쉬기',0,'move'))+T('home','gate','집에 가기',0,'home')}
  $('#hint').textContent=inHut?'쉬는 동안에도 흙이 촉촉하면 작물은 천천히 자라요.':st.moist<=0?'흙이 말랐어요. 물을 주어야 자랍니다.':st.weeds?'잡초가 있으면 절반 속도로 자라요. 밭의 잡초를 눌러도 뽑혀요.':g>=100?'다 익었어요! 수확하면 새로 심습니다.':'이웃 고랑을 누르면 물을 대신 줄 수 있어요.'}
-function refresh(){LAY=layout();overlay();panel();vbar()}
+function refresh(){LAY=layout();overlay();panel();vbar();sayUpdate()}
 
 /* ── 성장 ───────────────────────────── */
 setInterval(()=>{if(!me||AWAY)return;const before=[stageOf(),st.weeds,st.moist>0].join();
@@ -412,6 +421,8 @@ function hear(chg){peers=chg.peers;const mine=chg.peers.find(x=>x.sameTab);if(mi
   const a=String(p.act||''),slot=+p.slot;
   if(a==='help'){const tg=LAY.L.find(o=>o.peer===p.to);if(tg){const i=tg.mine?myPlot():(tg.p.place==='hut'?+tg.p.plot:+tg.p.slot);if(Number.isInteger(i)&&i>=0&&i<PLOTS){const q=plotXY(i);addFx('field',q.x+25,q.y+14,'help','')}}
    if(p.to&&p.to===myPeer&&me&&!AWAY){SES.got++;st.moist=100;save();toast(`${short(p.name,8)} 님이 내 고랑에 물을 대신 줬어요`);push()}}
+  else if(a==='say'&&Number.isInteger(slot)){const i=+p.w;if(PH[i]){const tg=p.to?LAY.L.find(o=>o.peer===p.to):null,txt=(tg?`${short(tg.p.name,5)} 님, `:'')+PH[i],q=posOf(p.place==='hut'?'hut':'field',slot);addFx(q.where,q.x,q.y,'say',txt);
+    if(p.to&&p.to===myPeer&&me&&!AWAY)toast(`${short(p.name,8)} 님: ${PH[i]}`)}}
   else if(a==='eat'&&p.place==='hut'&&Number.isInteger(slot)){const c=CN[p.w]?p.w:'melon';addFx('hut',seatX(slot),97,'eat',EAT[c]+' 같이 드세요','f_'+c);shareFood(slot,c,p.name,!!p.dv&&p.dv!==DV)}
   else if(a==='melon'&&p.place==='hut'&&Number.isInteger(slot)){addFx('hut',seatX(slot),97,'melon',FX.hut.melon);shareFood(slot,'melon',p.name)}
   else if(a==='star'&&p.place==='hut'&&Number.isInteger(slot)){const night=PER!=='day';addFx('hut',seatX(slot),97,'star',night?'와, 불꽃놀이다!':'구름 구경 중');if(night)launchFW(3)}
@@ -441,6 +452,18 @@ $('#cf').addEventListener('click',e=>{if(!me||AWAY)return;const r=e.currentTarge
 function basketTotal(){let n=0;for(const k in st.basket)n+=Math.max(0,+st.basket[k]||0);return n}
 function pickFood(){let best=null,n=0;for(const k in st.basket){const v=+st.basket[k]||0;if(CN[k]&&v>n){n=v;best=k}}return best}
 function basketText(){const a=Object.entries(st.basket).filter(([k,v])=>CN[k]&&v>0).map(([k,v])=>`${CN[k]} ${v}`);return a.length?a.join(', '):'비었음'}
+/* ── 한마디 건네기: 정해진 말만 (자유 입력 없음) ── */
+const PH=['안녕하세요','잘 먹을게요!','감사합니다','원두막으로 오세요~','네네, 갑니다!','수확하세요!','김매세요~','물 좀 주세요','같이 쉬어요','맛있겠다!','잘 자라네요','수고하셨어요'];
+let sayAt=0;
+$('#sayChips').innerHTML=PH.map((t,i)=>`<button class="chip" data-i="${i}">${t}</button>`).join('');
+function sayUpdate(){const sel=$('#sayTo'),cur=sel.value,others=LAY.L.filter(o=>!o.mine);
+ const key=others.map(o=>o.peer+':'+o.p.name).join('|');if(sayUpdate.k!==key){sayUpdate.k=key;sel.innerHTML='<option value="">모두에게</option>';
+  for(const o of others){const op=document.createElement('option');op.value=o.peer;op.textContent=short(o.p.name,8)+(o.p.place==='hut'?' (원두막)':' (텃밭)');sel.append(op)}
+  sel.value=others.some(o=>o.peer===cur)?cur:''}
+ const off=!me||AWAY;for(const b of document.querySelectorAll('#sayChips .chip'))b.disabled=off;sel.disabled=off}
+$('#sayChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b||!me||AWAY)return;const now=Date.now();if(now-sayAt<2500){toast('조금만 천천히 말해요');return}sayAt=now;
+ const i=+b.dataset.i,to=$('#sayTo').value||null,tg=to?LAY.L.find(o=>o.peer===to):null,txt=(tg?`${short(tg.p.name,5)} 님, `:'')+PH[i],q=posOf(st.place,st.slot);
+ addFx(q.where,q.x,q.y,'say',txt);act('say',{w:i,to})});
 /* 원두막 나눠 먹기: 같은 원두막에 앉은 사람들이 한 입씩 같이 먹는다 */
 const eul=w=>((w.charCodeAt(w.length-1)-0xAC00)%28?'을':'를');
 const THANKS=['잘 먹을게요!','고마워요!','냠냠, 맛있다','같이 먹으니 더 맛있네'];
