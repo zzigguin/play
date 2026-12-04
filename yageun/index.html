@@ -494,7 +494,7 @@ ckUI();setInterval(ckTick,1000);
 function seoul(){const f=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Seoul',weekday:'short',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date()),g=k=>(f.find(x=>x.type===k)||{}).value;
  return {wd:g('weekday'),h:+g('hour')%24,m:+g('minute')}}
 /* 시험 기간: 시간 제한 해제. 되돌리려면 TEST_OPEN을 false로 */
-const TEST_OPEN=true;
+const TEST_OPEN=false;
 const isOpen=({wd,h})=>TEST_OPEN||wd==='Sat'||wd==='Sun'||h>=18||h<5;
 let OPEN=null;
 function gate(){const n=seoul(),open=isOpen(n);
