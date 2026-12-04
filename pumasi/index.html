@@ -279,6 +279,8 @@ let AWAY=false,SES={water:0,weed:0,harvest:0,help:0,got:0,eat:0,xp:0,t0:Date.now
 let st={progress:0,moist:60,weeds:0,harvest:0,place:'field',slot:0,plot:0,basket:{},xp:0};
 try{const s=JSON.parse(localStorage.getItem('pumasi2')||'null');if(s){me=s.me||null;Object.assign(st,s.st||{})}}catch(_){}
 if(!st.basket||typeof st.basket!=='object')st.basket={};
+/* 이 기기 표시: 같은 기기의 다른 탭끼리 나눠 먹어도 점수가 오르지 않게 */
+let DV='';try{DV=localStorage.getItem('pumasi-dv')||'';if(!DV){DV=Math.random().toString(36).slice(2,10);localStorage.setItem('pumasi-dv',DV)}}catch(_){DV=Math.random().toString(36).slice(2,10)}
 /* ── 농부 등급: 수확물 나누기 중심, 이 기기에만 쌓임 ── */
 const LEVELS=[[0,'새내기 농부'],[30,'텃밭지기'],[80,'품앗이 일꾼'],[160,'마을 어른'],[300,'이장님']];
 const HATS=['#e8c46a','#9ccc65','#64b5f6','#e57373','#ffd54f'];
@@ -298,7 +300,7 @@ const hash=s=>[...String(s)].reduce((a,ch)=>a*31+ch.charCodeAt(0)|0,7)>>>0;
 const short=(s,n)=>{s=String(s||'');return s.length>n?s.slice(0,n)+'…':s};
 const okCol=c=>SHIRTS.includes(c)?c:SHIRTS[0];
 function folks(){const L=[];
- if(me&&!AWAY)L.push({peer:myPeer||'me',mine:true,p:{name:me.name,crop:me.crop,col:me.col,place:st.place,slot:st.slot,plot:myPlot(),stage:stageOf(),weeds:st.weeds,wet:st.moist>0,lv:lvIdx(st.xp)+1}});
+ if(me&&!AWAY)L.push({peer:myPeer||'me',mine:true,p:{name:me.name,crop:me.crop,col:me.col,place:st.place,slot:st.slot,plot:myPlot(),stage:stageOf(),weeds:st.weeds,wet:st.moist>0,lv:lvIdx(st.xp)+1,dv:DV}});
  for(const x of peers){if(x.sameTab||x.kind!=='viewer')continue;const p0=x.presence||{};if(!p0.name||p0.out)continue;const g=+p0.g;const p=Number.isFinite(g)?Object.assign({},p0,{stage:Math.floor(g/100),weeds:Math.floor(g/10)%10,wet:!!(g%10)}):p0;L.push({peer:x.peer,mine:false,p})}return L}
 function layout(){const L=folks(),plots=new Map(),seats=new Map();
  for(const o of L){const pi=o.mine?myPlot():(o.p.place==='hut'?+o.p.plot:+o.p.slot);if(Number.isInteger(pi)&&pi>=0&&pi<PLOTS&&(!plots.has(pi)||o.mine))plots.set(pi,o);
@@ -402,7 +404,7 @@ function pick(place,want){const used=new Set();for(const x of peers){if(x.sameTa
   const earlier=+p.since<since||(+p.since===since&&x.peer<myPeer);if(!earlier)continue;
   if(place==='field')used.add(p.place==='hut'?+p.plot:+p.slot);else if(p.place==='hut')used.add(+p.slot)}
  const n=place==='field'?PLOTS:SEATS;if(Number.isInteger(want)&&want>=0&&want<n&&!used.has(want))return want;for(let i=0;i<n;i++)if(!used.has(i))return i;return want||0}
-function push(extra){if(!me||AWAY)return;refresh();if(vroom)vroom.presence({name:me.name,crop:me.crop,col:me.col,place:st.place,slot:st.slot,plot:myPlot(),g:stageOf()*100+Math.min(9,st.weeds)*10+(st.moist>0?1:0),lv:lvIdx(st.xp)+1,since,out:null,act:null,to:null,...(extra||{})}).catch(()=>{})}
+function push(extra){if(!me||AWAY)return;refresh();if(vroom)vroom.presence({name:me.name,crop:me.crop,col:me.col,place:st.place,slot:st.slot,plot:myPlot(),g:stageOf()*100+Math.min(9,st.weeds)*10+(st.moist>0?1:0),lv:lvIdx(st.xp)+1,dv:DV,since,out:null,act:null,to:null,...(extra||{})}).catch(()=>{})}
 function act(a,extra){if(a in SES)SES[a]++;push({act:a,at:Date.now(),...(extra||{})})}
 function hear(chg){peers=chg.peers;const mine=chg.peers.find(x=>x.sameTab);if(mine)myPeer=mine.peer;LAY=layout();
  for(const x of [...chg.joined,...chg.updated]){if(x.sameTab||x.kind!=='viewer')continue;const p=x.presence||{},at=+p.at||0;
@@ -410,7 +412,7 @@ function hear(chg){peers=chg.peers;const mine=chg.peers.find(x=>x.sameTab);if(mi
   const a=String(p.act||''),slot=+p.slot;
   if(a==='help'){const tg=LAY.L.find(o=>o.peer===p.to);if(tg){const i=tg.mine?myPlot():(tg.p.place==='hut'?+tg.p.plot:+tg.p.slot);if(Number.isInteger(i)&&i>=0&&i<PLOTS){const q=plotXY(i);addFx('field',q.x+25,q.y+14,'help','')}}
    if(p.to&&p.to===myPeer&&me&&!AWAY){SES.got++;st.moist=100;save();toast(`${short(p.name,8)} 님이 내 고랑에 물을 대신 줬어요`);push()}}
-  else if(a==='eat'&&p.place==='hut'&&Number.isInteger(slot)){const c=CN[p.w]?p.w:'melon';addFx('hut',seatX(slot),97,'eat',EAT[c]+' 같이 드세요','f_'+c);shareFood(slot,c,p.name,true)}
+  else if(a==='eat'&&p.place==='hut'&&Number.isInteger(slot)){const c=CN[p.w]?p.w:'melon';addFx('hut',seatX(slot),97,'eat',EAT[c]+' 같이 드세요','f_'+c);shareFood(slot,c,p.name,!!p.dv&&p.dv!==DV)}
   else if(a==='melon'&&p.place==='hut'&&Number.isInteger(slot)){addFx('hut',seatX(slot),97,'melon',FX.hut.melon);shareFood(slot,'melon',p.name)}
   else if(a==='star'&&p.place==='hut'&&Number.isInteger(slot)){const night=PER!=='day';addFx('hut',seatX(slot),97,'star',night?'와, 불꽃놀이다!':'구름 구경 중');if(night)launchFW(3)}
   else if(Number.isInteger(slot)){const place=p.place==='hut'?'hut':'field';if(FX[place][a]){const q=posOf(place,slot);addFx(q.where,q.x,q.y,a,FX[place][a])}}}
@@ -442,12 +444,12 @@ function basketText(){const a=Object.entries(st.basket).filter(([k,v])=>CN[k]&&v
 /* 원두막 나눠 먹기: 같은 원두막에 앉은 사람들이 한 입씩 같이 먹는다 */
 const eul=w=>((w.charCodeAt(w.length-1)-0xAC00)%28?'을':'를');
 const THANKS=['잘 먹을게요!','고마워요!','냠냠, 맛있다','같이 먹으니 더 맛있네'];
-function shareFood(fromSlot,c,giver,xp){const seats=LAY.seats;let k=0;
- for(const [i,o] of seats){if(i===fromSlot)continue;const d=350+k*300;k++;
+function shareFood(fromSlot,c,giver,xp){const seats=LAY.seats;let k=0,kx=0;
+ for(const [i,o] of seats){if(i===fromSlot)continue;const d=350+k*300;k++;if(!o.mine&&o.p.dv&&o.p.dv!==DV)kx++;
   setTimeout(()=>addFx('hut',seatX(i),97,'eat',THANKS[i%THANKS.length],'f_'+c),d);
   if(o.mine&&giver){SES.got++;if(xp)setTimeout(()=>gainXP(2),d+100);setTimeout(()=>toast(`${short(giver,8)} 님이 나눠 준 ${CN[c]}${eul(CN[c])} 같이 먹었어요`),d)}}
- if(!giver&&k)setTimeout(()=>toast(`원두막 이웃 ${k}명과 ${CN[c]}${eul(CN[c])} 나눠 먹었어요`+(xp?` · 경험치 +${10*Math.min(k,3)}`:'')),400);
- if(!giver&&k&&xp)setTimeout(()=>gainXP(10*Math.min(k,3)),500)}
+ if(!giver&&k)setTimeout(()=>toast(`원두막 이웃 ${k}명과 ${CN[c]}${eul(CN[c])} 나눠 먹었어요`+(xp&&kx?` · 경험치 +${10*Math.min(kx,3)}`:'')),400);
+ if(!giver&&kx&&xp)setTimeout(()=>gainXP(10*Math.min(kx,3)),500)}
 /* ── 밤하늘 불꽃놀이 ── */
 let FWK=[],FIN=false;const FWC=['255,90,90','255,210,90','120,200,255','170,255,140','255,140,230'];
 function launchFW(n){const now=performance.now();for(let i=0;i<n;i++){const where=Math.random()<.6?'hut':'field',W=where==='hut'?HW:FW;
