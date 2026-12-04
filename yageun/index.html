@@ -234,7 +234,7 @@ const $=s=>document.querySelector(s);
 const W=320,H=204,N=12,CAP=12;
 const SHIRTS=['#eef0f2','#9cc3e6','#f0c4c8','#9aa0a6','#2f3b59','#7a8450'];
 const deskXY=i=>({x:10+(i%4)*76,y:80+Math.floor(i/4)*42});
-const FXT={done:'결재 완료!',coffee:'믹스커피 한 잔',stretch:'으아아 기지개',sigh:'휴…',cheer:'수고했어요',arrive:'오늘도 야근…',check:'e사람 체크 완료!'};
+const FXT={done:'결재 완료!',coffee:'커피 한 잔 하러…',stretch:'으아아 기지개',sigh:'휴…',cheer:'수고했어요',arrive:'오늘도 야근…',check:'e사람 체크 완료!'};
 
 /* ── 도트 그림 ───────────────────────── */
 const ICONS={
@@ -303,7 +303,7 @@ function glow(c,x,y,r,col,a){c.save();c.globalCompositeOperation='lighter';const
 const cx=$('#cv').getContext('2d');
 let boss={t0:-1};
 function deskDraw(c,i,o,t){const {x,y}=deskXY(i),on=!!o;
- if(on){const pal={h:'#2b2118',s:'#f2c39b',e:'#2b2118',c:okCol(o.p.col),t:'#b03a3a'};const bob=Math.floor(t*1.4+(hash(o.peer)%5))%2;
+ if(on&&!WALK.has(i)){const pal={h:'#2b2118',s:'#f2c39b',e:'#2b2118',c:okCol(o.p.col),t:'#b03a3a'};const bob=Math.floor(t*1.4+(hash(o.peer)%5))%2;
   const f=fx.find(e=>e.desk===i&&e.act==='stretch');spr(c,P_UP,x+36,y+3+bob,pal);
   if(f){rect(c,x+35,y-2+bob,1,6,'#f2c39b');rect(c,x+45,y-2+bob,1,6,'#f2c39b')}}
  else{rect(c,x+37,y+5,9,9,'#3a3f4a');rect(c,x+38,y+6,7,7,'#474d5a')}
@@ -322,7 +322,7 @@ function draw(t){const c=cx;
  if(PER!=='night')for(let k=0;k<3;k++){const x=WIN.x+((t*(1.2+k*.5)+k*80)%(WIN.w+30))-20;rect(c,x,WIN.y+6+k*8,10,2,'#fff');rect(c,x+2,WIN.y+5+k*8,5,1,'#fff')}
  c.drawImage(CITY,0,0);c.drawImage(WALL,0,0);
  /* 형광등 */ for(let k=0;k<4;k++){const lx=10+k*76+31;rect(c,lx-14,0,28,3,'#e8ecf0');rect(c,lx-13,3,26,1,'#9aa0a6')}
- const {desks}=LAY;for(let i=0;i<N;i++)deskDraw(c,i,desks.get(i),t);
+ const {desks}=LAY;for(let i=0;i<N;i++)deskDraw(c,i,desks.get(i),t);drawWalkers(c,t);
  /* 당직자 순찰 */ if(boss.t0>=0){const k=(t-boss.t0)/16;if(k>1)boss.t0=-1;else{const bx=-12+k*(W+24),step=Math.floor(t*6)%2;spr(c,P_WALK.slice(0,12).concat(step?["..pp.pp..","..p...p..","..k...k.."]:["..pp.pp..","...p.p...","...k.k..."]),bx|0,107,{h:'#5a5a5a',s:'#e8b98f',e:'#2b2118',c:'#2b2f3a',t:'#7a1e24',p:'#22252d',k:'#111'});rect(c,(bx|0)+9,115,4,5,'#7a5a35')}}
  for(const e of fx){const k=(t*1000-e.t0)/1000,{x,y}=deskXY(e.desk);
   if(e.act==='done'||e.act==='cheer'){if(k<.25)spr(c,ICONS.stamp.rows,x+25,y+8-Math.round((.25-k)*40),ICONS.stamp.pal);else{circ(c,x+31,y+22,5,'#c8303e');circ(c,x+31,y+22,4,'#c8303e');rect(c,x+29,y+21,5,1,'#c8303e');rect(c,x+31,y+19,1,6,'#c8303e')}}
@@ -337,6 +337,19 @@ function draw(t){const c=cx;
   glow(c,275,38,22,'190,225,255',.35);glow(c,301,8,14,'80,255,140',.35)}
  if(me&&seated){const {x,y}=deskXY(st.desk);c.fillStyle='#ffe98a';c.fillRect(x-1,y+29,64,1)}}
 
+/* ── 커피 마시러 자판기까지 걸어가기 ── */
+const WALK=new Map(),SPD=70,STAY=7;
+function wpath(i){const {x,y}=deskXY(i),c=i%4,gx=c<3?x+69:x-7,top=63,mx=268+(i%4)*5;return [[x+40,y+3],[gx,y+3],[gx,top],[mx,top]]}
+function plen(p){let d=0;for(let k=1;k<p.length;k++)d+=Math.hypot(p[k][0]-p[k-1][0],p[k][1]-p[k-1][1]);return d}
+function along(p,dist){for(let k=1;k<p.length;k++){const L=Math.hypot(p[k][0]-p[k-1][0],p[k][1]-p[k-1][1]);if(dist<=L){const r=L?dist/L:0;return [p[k-1][0]+(p[k][0]-p[k-1][0])*r,p[k-1][1]+(p[k][1]-p[k-1][1])*r]}dist-=L}return p[p.length-1]}
+function startWalk(i){if(WALK.has(i))return;WALK.set(i,{t0:performance.now()/1000,arrived:false});bubble(i,FXT.coffee)}
+function bubbleAt(x,y,text){const b=document.createElement('span');b.className='bub';b.style.left=x/W*100+'%';b.style.top=y/H*100+'%';b.textContent=text;$('#ov').append(b);setTimeout(()=>b.remove(),2700)}
+function drawWalkers(c,t){for(const [i,w] of WALK){const o=LAY.desks.get(i);if(!o){WALK.delete(i);continue}
+ const p=wpath(i),D=plen(p),T1=D/SPD,k=t-w.t0;if(k>2*T1+STAY){WALK.delete(i);continue}
+ let pos,moving=true,cup=false;if(k<T1)pos=along(p,k*SPD);else if(k<T1+STAY){pos=p[p.length-1];moving=false;cup=true;if(!w.arrived){w.arrived=true;bubbleAt(pos[0],pos[1]-2,'자판기 커피 한 잔')}}else{pos=along(p,D-(k-T1-STAY)*SPD);cup=true}
+ const pal={h:'#2b2118',s:'#f2c39b',e:'#2b2118',c:okCol(o.p.col),t:'#b03a3a',p:'#3a3f4a',k:'#1d2027'},step=Math.floor(t*6)%2,legs=!moving?["..ppppp..","..pp.pp..","..pp.pp..","..kk.kk.."]:step?["..ppppp..","..pp.pp..","..p...p..","..k...k.."]:["..ppppp..","..pp.pp..","...p.p...","...k.k..."];
+ const sx=Math.round(pos[0])-4,sy=Math.round(pos[1]);spr(c,P_UP.concat(legs),sx,sy,pal);
+ if(cup){rect(c,sx+8,sy+8,3,3,'#f6f2ea');rect(c,sx+8,sy+8,3,1,'#6b4226');if(!moving)for(let j=0;j<3;j++){const s=(t*10+j*4)%9;rect(c,sx+9+(j%2),sy+6-s,1,1,'rgba(230,232,240,.8)')}}}}
 /* ── 오버레이 ───────────────────────── */
 function overlay(){const ov=$('#ov');ov.querySelectorAll('.lab,.memo').forEach(e=>e.remove());const now=Date.now();
  for(const [i,o] of LAY.desks){const {x,y}=deskXY(i),s=document.createElement('span');s.className='lab'+(o.mine?' me':'');s.style.left=(x+31)/W*100+'%';s.style.top=(y+29)/H*100+'%';
@@ -350,7 +363,7 @@ function panel(){const L=LAY.L;
  $('#cnt').textContent=!seated?'불 켜진 자리를 찾는 중…':(vroom?`${vname(village)} · 지금 ${L.length}명이 불 켜고 남아 있어요`+(L.length<2?' · 링크를 동료에게 보내보세요':''):lobby?'층으로 올라가는 중…':'혼자 모드 — 다른 사람과 연결되지 않았어요');
  if(!me)return;$('#sv').textContent=seated?dur(Date.now()-since):'-';$('#sd').textContent=st.done+'건';$('#sg').textContent=st.got+'개';$('#ss').textContent=st.sent+'개';$('#sm').textContent=me.memo||'-';
  if(!panel.done){panel.done=1;const T=(a,ic,l,cls)=>`<button class="tool ${cls||''}" data-a="${a}"><img src="${ICON[ic]}" alt="">${l}</button>`;
-  $('#tools').innerHTML=T('done','stamp','결재 완료','red')+T('coffee','mug','믹스커피')+T('stretch','stretch','기지개')+T('sigh','sigh','한숨')+T('edit','memo','메모 고치기')+T('out','door','퇴근하기','out')}}
+  $('#tools').innerHTML=T('done','stamp','결재 완료','red')+T('coffee','mug','커피')+T('stretch','stretch','기지개')+T('sigh','sigh','한숨')+T('edit','memo','메모 고치기')+T('out','door','퇴근하기','out')}}
 function refresh(){LAY=layout();overlay();panel();vbar()}
 setInterval(()=>{if(seated){overlay();panel()}},20000);
 
@@ -366,6 +379,7 @@ function hear(chg){peers=chg.peers;const mine=chg.peers.find(x=>x.sameTab);if(mi
   const a=String(p.act||''),d=+p.desk;
   if(a==='cheer'){const tg=LAY.L.find(o=>o.peer===p.to);if(tg)addFx(tg.mine?st.desk:+tg.p.desk,'cheer','');
    if(p.to&&p.to===myPeer&&me){st.got++;save();toast(`${short(p.name,8)} 님이 수고 도장을 찍어 줬어요`);bubble(st.desk,'수고 도장 받음!')}}
+  else if(a==='coffee'&&Number.isInteger(d)&&d>=0&&d<N)startWalk(d);
   else if(FXT[a]&&Number.isInteger(d)&&d>=0&&d<N)addFx(d,a,FXT[a])}
  if(seated&&!switching){const ahead=peers.filter(x=>!x.sameTab&&x.kind==='viewer'&&(x.presence||{}).name&&!(x.presence||{}).out&&(+x.presence.since<since||(+x.presence.since===since&&x.peer<myPeer))).length;
   if(ahead>=CAP){const v=chooseVillage(0,village);toast(`${vname(village)}이 꽉 차서 ${vname(v)}으로 옮겼어요`);enter(v);return}
@@ -396,7 +410,7 @@ $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!
  if(a==='edit'){openJoin();return}
  if(a==='out'){bye(false);return}
  if(a==='done'){st.done++;save()}
- addFx(st.desk,a,FXT[a]);act(a);panel()});
+ if(a==='coffee')startWalk(st.desk);else addFx(st.desk,a,FXT[a]);act(a);panel()});
 $('#cv').addEventListener('click',e=>{if(!seated)return;const r=e.currentTarget.getBoundingClientRect(),bx=(e.clientX-r.left)/r.width*W,by=(e.clientY-r.top)/r.height*H;
  for(const [i,o] of LAY.desks){const {x,y}=deskXY(i);if(bx<x||bx>x+62||by<y||by>y+29)continue;if(o.mine)return;
   addFx(i,'cheer','수고했어요');st.sent++;save();act('cheer',{to:o.peer});toast(`${short(o.p.name,8)} 님께 수고 도장 쾅!`);panel();return}});
