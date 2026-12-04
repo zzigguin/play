@@ -479,7 +479,9 @@ ckUI();setInterval(ckTick,1000);
 /* ── 여는 시간: 평일 18:00~다음 날 05:00, 주말(토·일) 종일 · 한국 시간 ── */
 function seoul(){const f=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Seoul',weekday:'short',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date()),g=k=>(f.find(x=>x.type===k)||{}).value;
  return {wd:g('weekday'),h:+g('hour')%24,m:+g('minute')}}
-const isOpen=({wd,h})=>wd==='Sat'||wd==='Sun'||h>=18||h<5;
+/* 시험 기간: 시간 제한 해제. 되돌리려면 TEST_OPEN을 false로 */
+const TEST_OPEN=true;
+const isOpen=({wd,h})=>TEST_OPEN||wd==='Sat'||wd==='Sun'||h>=18||h<5;
 let OPEN=null;
 function gate(){const n=seoul(),open=isOpen(n);
  if(!open){const left=18*60-(n.h*60+n.m);$('#clLeft').textContent=`문 열기까지 ${left>=60?Math.floor(left/60)+'시간 ':''}${left%60}분`}
